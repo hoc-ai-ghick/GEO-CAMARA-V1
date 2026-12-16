@@ -1,5 +1,5 @@
 // Sube el número de versión (v1 -> v2, v3, etc.) en cada actualización para refrescar el caché.
-const CACHE = "geonort-cam-v1";
+const CACHE = "geonort-cam-v2";
 
 const APP_SHELL = [
   "./",

@@ -186,7 +186,10 @@ h1, h2, h3, h4 {
   opacity: 0.9;
   z-index: 12;
   pointer-events: none;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+  background: rgba(255, 255, 255, 0.55);
+  padding: 6px;
+  border-radius: 10px;
+  box-sizing: content-box;
 }
 
 /* HUD inferior */
@@ -209,23 +212,50 @@ h1, h2, h3, h4 {
 .live-info {
   align-self: flex-end;
   max-width: min(92vw, 340px);
-  padding: 8px 11px;
+  padding: 10px 12px;
   border-radius: 10px;
   background: var(--surface);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  font-size: 11px;
-  line-height: 1.45;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
+  border-left: 3px solid var(--accent);
   color: var(--text);
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   pointer-events: none;
 }
 
 .live-info:empty {
   display: none;
+}
+
+.li-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+
+.li-strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.li-muted {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.li-datetime {
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .controls-dock {
@@ -262,7 +292,7 @@ h1, h2, h3, h4 {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease;
+  transition: background 150ms ease, color 150ms ease, transform 200ms ease;
 }
 
 .zoom-btn.active {
@@ -270,14 +300,35 @@ h1, h2, h3, h4 {
   color: #0B0B0C;
 }
 
-/* Fila de nomenclatura */
-.naming-row {
+.orient-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0B0B0C;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: transform 200ms ease;
+}
+
+body.ui-rot-left .zoom-btn,
+body.ui-rot-left .orient-badge {
+  transform: rotate(90deg);
+}
+
+body.ui-rot-right .zoom-btn,
+body.ui-rot-right .orient-badge {
+  transform: rotate(-90deg);
+}
+
+/* Panel y fila de nomenclatura */
+.naming-panel {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
   width: 100%;
   max-width: 520px;
-  padding: 6px 8px;
+  padding: 8px;
   border-radius: var(--radius);
   background: var(--surface);
   -webkit-backdrop-filter: blur(14px);
@@ -285,8 +336,20 @@ h1, h2, h3, h4 {
   border: 1px solid var(--border);
 }
 
+.naming-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.row-spacer {
+  flex: 1 1 auto;
+}
+
 .naming-row select,
-.naming-row input {
+.naming-row input,
+.desc-input {
   height: 38px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
@@ -297,6 +360,17 @@ h1, h2, h3, h4 {
   padding: 0 8px;
   outline: none;
   min-width: 0;
+}
+
+.desc-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  user-select: text;
+}
+
+.desc-input::placeholder {
+  color: var(--muted);
 }
 
 .naming-row select {
@@ -318,15 +392,6 @@ h1, h2, h3, h4 {
   text-align: center;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-}
-
-#desc {
-  flex: 1 1 auto;
-  user-select: text;
-}
-
-#desc::placeholder {
-  color: var(--muted);
 }
 
 .sep {
@@ -668,7 +733,7 @@ h1, h2, h3, h4 {
     justify-content: space-between;
   }
 
-  .naming-row {
+  .naming-panel {
     max-width: min(56vw, 480px);
   }
 

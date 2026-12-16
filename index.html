@@ -53,33 +53,36 @@
           <button class="zoom-btn active" type="button" data-zoom="1">1×</button>
           <button class="zoom-btn" type="button" data-zoom="2">2×</button>
         </div>
+        <div id="orient-badge" class="orient-badge hidden">Horizontal</div>
 
-        <div class="naming-row">
-          <select id="prefix" aria-label="Prefijo">
-            <option value="GEO">GEO</option>
-            <option value="GEONORT">GEONORT</option>
-            <option value="EST">EST</option>
-            <option value="CAL">CAL</option>
-          </select>
-          <span class="sep" aria-hidden="true">_</span>
-          <input id="num" type="text" inputmode="numeric" maxlength="4" value="066" aria-label="Número">
-          <span class="sep" aria-hidden="true">_</span>
-          <input id="desc" type="text" placeholder="descripción" autocomplete="off" aria-label="Descripción">
-          <button id="btn-fav-save" class="mini-btn" type="button" aria-label="Guardar descripción en favoritos" title="Guardar en favoritos">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-            </svg>
-          </button>
-          <button id="btn-fav-list" class="mini-btn" type="button" aria-label="Ver descripciones favoritas" title="Favoritos">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="8" y1="6" x2="21" y2="6"/>
-              <line x1="8" y1="12" x2="21" y2="12"/>
-              <line x1="8" y1="18" x2="21" y2="18"/>
-              <line x1="3" y1="6" x2="3.01" y2="6"/>
-              <line x1="3" y1="12" x2="3.01" y2="12"/>
-              <line x1="3" y1="18" x2="3.01" y2="18"/>
-            </svg>
-          </button>
+        <div class="naming-panel">
+          <div class="naming-row">
+            <select id="prefix" aria-label="Prefijo">
+              <option value="GEO">GEO</option>
+              <option value="GEONORT">GEONORT</option>
+              <option value="EST">EST</option>
+              <option value="CAL">CAL</option>
+            </select>
+            <span class="sep" aria-hidden="true">_</span>
+            <input id="num" type="text" inputmode="numeric" maxlength="4" value="066" aria-label="Número">
+            <span class="row-spacer" aria-hidden="true"></span>
+            <button id="btn-fav-save" class="mini-btn" type="button" aria-label="Guardar descripción en favoritos" title="Guardar en favoritos">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+            </button>
+            <button id="btn-fav-list" class="mini-btn" type="button" aria-label="Ver descripciones favoritas" title="Favoritos">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"/>
+                <line x1="8" y1="12" x2="21" y2="12"/>
+                <line x1="8" y1="18" x2="21" y2="18"/>
+                <line x1="3" y1="6" x2="3.01" y2="6"/>
+                <line x1="3" y1="12" x2="3.01" y2="12"/>
+                <line x1="3" y1="18" x2="3.01" y2="18"/>
+              </svg>
+            </button>
+          </div>
+          <input id="desc" class="desc-input" type="text" placeholder="Descripción de la foto" autocomplete="off" aria-label="Descripción">
         </div>
 
         <button id="capture-btn" type="button" aria-label="Tomar foto">
@@ -132,6 +135,14 @@
         </div>
 
         <div class="sheet-section">
+          <h3>Cámara</h3>
+          <label class="toggle-row">
+            <span>Detectar foto horizontal</span>
+            <input type="checkbox" class="switch" data-setting="autoRotate">
+          </label>
+        </div>
+
+        <div class="sheet-section">
           <h3>Numeración</h3>
           <label class="toggle-row">
             <span>Número correlativo automático</span>
@@ -145,7 +156,7 @@
           <p id="ios-install-hint" class="hint-text hidden">En iPhone: Compartir → Añadir a pantalla de inicio</p>
         </div>
 
-        <footer class="sheet-footer">GEONORT Cam · v1.0</footer>
+        <footer class="sheet-footer">GEONORT Cam · v1.1</footer>
       </div>
     </section>
 

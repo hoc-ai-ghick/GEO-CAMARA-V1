@@ -20,6 +20,7 @@
     date: true,
     time: true,
     filename: true,
+    autoRotate: true,
     autoInc: true
   };
 
@@ -66,6 +67,7 @@
     btnSettings: document.getElementById("btn-settings"),
     btnTorch: document.getElementById("btn-torch"),
     liveInfo: document.getElementById("live-info"),
+    orientBadge: document.getElementById("orient-badge"),
     zoomBtns: Array.from(document.querySelectorAll(".zoom-btn")),
     prefix: document.getElementById("prefix"),
     num: document.getElementById("num"),
@@ -119,6 +121,8 @@
   let torchOn = false;
   let toastTimer = null;
   let deferredInstallPrompt = null;
+  let deviceOrient = "portrait";
+  let motionListening = false;
 
   function showToast(msg) {
     els.toast.textContent = msg;
@@ -166,52 +170,53 @@
     const now = new Date();
 
     if (settings.address && geo.address) {
-      lines.push(geo.address);
+      lines.push({ text: geo.address, style: "title" });
     }
 
     if (settings.coords) {
       if (geo.utmE !== null && geo.utmN !== null) {
-        lines.push(`E: ${geo.utmE.toFixed(2)}   N: ${geo.utmN.toFixed(2)}`);
+        lines.push({ text: `E: ${geo.utmE.toFixed(2)}   N: ${geo.utmN.toFixed(2)}`, style: "strong" });
       } else {
-        lines.push("E: --   N: --");
+        lines.push({ text: "E: --   N: --", style: "strong" });
       }
     }
 
     const datumZone = [];
-    if (settings.datum) datumZone.push("Datum: WGS84");
+    if (settings.datum) datumZone.push("Datum WGS84");
     if (settings.zone) {
-      datumZone.push(geo.zone !== null ? `Zona: ${geo.zone}${geo.hemi}` : "Zona: --");
+      datumZone.push(geo.zone !== null ? `Zona ${geo.zone}${geo.hemi}` : "Zona --");
     }
-    if (datumZone.length) lines.push(datumZone.join("   "));
+    if (datumZone.length) lines.push({ text: datumZone.join("  ·  "), style: "muted" });
 
     const altPres = [];
     if (settings.alt) {
-      altPres.push(geo.alt !== null ? `Alt: ${geo.alt.toFixed(1)} msnm` : "Alt: N/D");
+      altPres.push(geo.alt !== null ? `Alt ${geo.alt.toFixed(1)} msnm` : "Alt N/D");
     }
     if (settings.pres) {
       if (geo.pressureHpa !== null) {
         const prefix = geo.pressureEstimated ? "≈" : "";
-        altPres.push(`Pres: ${prefix}${geo.pressureHpa} hPa`);
+        altPres.push(`Pres ${prefix}${geo.pressureHpa} hPa`);
       } else {
-        altPres.push("Pres: N/D");
+        altPres.push("Pres N/D");
       }
     }
-    if (altPres.length) lines.push(altPres.join("   "));
+    if (altPres.length) lines.push({ text: altPres.join("  ·  "), style: "muted" });
 
     const dateTime = [];
     if (settings.date) dateTime.push(formatDate(now));
     if (settings.time) dateTime.push(formatTime(now));
-    if (dateTime.length) lines.push(dateTime.join("   "));
+    if (dateTime.length) lines.push({ text: dateTime.join("  ·  "), style: "datetime" });
 
-    return lines.filter(Boolean);
+    return lines.filter(item => Boolean(item.text));
   }
 
   function renderLiveInfo() {
     const lines = buildInfoLines();
     els.liveInfo.textContent = "";
-    for (const line of lines) {
+    for (const item of lines) {
       const div = document.createElement("div");
-      div.textContent = line;
+      div.className = `li-${item.style}`;
+      div.textContent = item.text;
       els.liveInfo.appendChild(div);
     }
   }
@@ -427,6 +432,7 @@
         const caps = track?.getCapabilities ? track.getCapabilities() : {};
         setupZoomAndTorch(caps);
         await applyZoom(activeZoom, true);
+        updateOrientBadge();
 
         if (track) {
           track.onended = () => {
@@ -459,6 +465,55 @@
     }
   }
 
+  function effectiveRotation() {
+    if (!settings.autoRotate) return 0;
+    if (screen.orientation?.type?.startsWith("landscape")) return 0;
+    if (els.video.videoWidth > els.video.videoHeight) return 0;
+    if (deviceOrient === "left") return -90;
+    if (deviceOrient === "right") return 90;
+    return 0;
+  }
+
+  function updateOrientBadge() {
+    const rot = effectiveRotation();
+    els.orientBadge.classList.toggle("hidden", rot === 0);
+    document.body.classList.toggle("ui-rot-left", rot === -90);
+    document.body.classList.toggle("ui-rot-right", rot === 90);
+  }
+
+  function handleDeviceMotion(e) {
+    const acc = e.accelerationIncludingGravity;
+    if (!acc || acc.x === null || acc.y === null) return;
+    const xn = isIOS() ? -acc.x : acc.x;
+    const yn = isIOS() ? -acc.y : acc.y;
+
+    let next = deviceOrient;
+    if (Math.abs(xn) > 6.5 && Math.abs(xn) > Math.abs(yn) + 2) {
+      next = xn > 0 ? "left" : "right";
+    } else if (Math.abs(yn) > 6.5 && Math.abs(yn) > Math.abs(xn) + 2) {
+      next = "portrait";
+    }
+
+    if (next !== deviceOrient) {
+      deviceOrient = next;
+      updateOrientBadge();
+    }
+  }
+
+  async function enableMotion() {
+    if (motionListening || typeof DeviceMotionEvent === "undefined") return;
+    if (typeof DeviceMotionEvent.requestPermission === "function") {
+      try {
+        const res = await DeviceMotionEvent.requestPermission();
+        if (res !== "granted") return;
+      } catch {
+        return;
+      }
+    }
+    window.addEventListener("devicemotion", handleDeviceMotion);
+    motionListening = true;
+  }
+
   function applySettingsToUI() {
     for (const input of document.querySelectorAll("[data-setting]")) {
       const key = input.dataset.setting;
@@ -466,6 +521,7 @@
     }
     els.logoPreview.classList.toggle("hidden", !settings.logo);
     renderLiveInfo();
+    updateOrientBadge();
   }
 
   function loadLogoFromStorage() {
@@ -600,6 +656,15 @@
     if (navigator.vibrate) navigator.vibrate(30);
   }
 
+  function truncateToWidth(c, text, maxWidth) {
+    if (c.measureText(text).width <= maxWidth) return text;
+    let trimmed = text;
+    while (trimmed.length > 1 && c.measureText(trimmed + "…").width > maxWidth) {
+      trimmed = trimmed.slice(0, -1);
+    }
+    return trimmed + "…";
+  }
+
   async function capturePhoto() {
     const vw = els.video.videoWidth;
     const vh = els.video.videoHeight;
@@ -610,53 +675,112 @@
 
     await document.fonts.ready;
 
-    els.canvas.width = vw;
-    els.canvas.height = vh;
-
+    let sx = 0;
+    let sy = 0;
+    let sw = vw;
+    let sh = vh;
     if (digitalZoom > 1) {
-      const sw = vw / digitalZoom;
-      const sh = vh / digitalZoom;
-      const sx = (vw - sw) / 2;
-      const sy = (vh - sh) / 2;
-      ctx.drawImage(els.video, sx, sy, sw, sh, 0, 0, vw, vh);
-    } else {
-      ctx.drawImage(els.video, 0, 0, vw, vh);
+      sw = vw / digitalZoom;
+      sh = vh / digitalZoom;
+      sx = (vw - sw) / 2;
+      sy = (vh - sh) / 2;
     }
 
-    const minDim = Math.min(vw, vh);
+    const rot = effectiveRotation();
+    const W = rot !== 0 ? vh : vw;
+    const H = rot !== 0 ? vw : vh;
+
+    els.canvas.width = W;
+    els.canvas.height = H;
+
+    ctx.save();
+    if (rot === -90) {
+      ctx.translate(0, H);
+      ctx.rotate(-Math.PI / 2);
+    } else if (rot === 90) {
+      ctx.translate(W, 0);
+      ctx.rotate(Math.PI / 2);
+    }
+    ctx.drawImage(els.video, sx, sy, sw, sh, 0, 0, vw, vh);
+    ctx.restore();
+
+    const minDim = Math.min(W, H);
     const s = minDim / 1080;
     const margin = 32 * s;
 
-    // Logo superior derecha
+    // Logo superior derecha con fondo blanco al 55%
     if (settings.logo && els.logoPreview.complete && els.logoPreview.naturalWidth > 0) {
       const logoW = 0.18 * minDim;
       const logoH = logoW * (els.logoPreview.naturalHeight / els.logoPreview.naturalWidth);
-      ctx.drawImage(els.logoPreview, vw - logoW - margin, margin, logoW, logoH);
+      const pad = 14 * s;
+      const x = W - logoW - pad - margin;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      drawRoundedRect(ctx, x - pad, margin, logoW + 2 * pad, logoH + 2 * pad, 14 * s);
+      ctx.fill();
+      ctx.drawImage(els.logoPreview, x, margin + pad, logoW, logoH);
     }
 
-    // Bloque de datos inferior derecha
-    const lines = buildInfoLines();
-    if (lines.length) {
-      const fontSize = 28 * s;
-      const lineH = 40 * s;
-      const padX = 20 * s;
-      const padY = 16 * s;
-      ctx.font = `600 ${fontSize}px Inter, sans-serif`;
-      ctx.textBaseline = "top";
+    // Bloque de datos inferior derecha con jerarquía visual
+    const items = buildInfoLines();
+    let infoBoxRect = null;
+    if (items.length) {
+      const styleTable = {
+        title: { weight: 700, size: 36 * s, color: "#FFFFFF", gap: 0 },
+        strong: { weight: 700, size: 28 * s, color: "#FFFFFF", gap: 12 * s },
+        muted: { weight: 500, size: 23 * s, color: "rgba(255, 255, 255, 0.70)", gap: 8 * s },
+        datetime: { weight: 700, size: 30 * s, color: "#FFFFFF", gap: 16 * s, divider: true }
+      };
 
-      const maxLineW = lines.reduce((acc, line) => Math.max(acc, ctx.measureText(line).width), 0);
-      const boxW = maxLineW + padX * 2;
-      const boxH = lines.length * lineH + padY * 2 - (lineH - fontSize) * 0.4;
-      const boxX = vw - boxW - margin;
-      const boxY = vh - boxH - margin;
+      const padX = 28 * s;
+      const padY = 24 * s;
+      const accentW = 5 * s;
+      const capMaxW = 0.62 * W - 2 * padX;
 
-      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-      drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 12 * s);
+      let maxW = 0;
+      let contentH = 0;
+      const measured = items.map((item, idx) => {
+        const st = styleTable[item.style];
+        ctx.font = `${st.weight} ${st.size}px Inter, sans-serif`;
+        const text = item.style === "title" ? truncateToWidth(ctx, item.text, capMaxW) : item.text;
+        const w = Math.min(capMaxW, ctx.measureText(text).width);
+        if (w > maxW) maxW = w;
+        const gap = idx === 0 ? 0 : st.gap;
+        const lineH = st.size * 1.25;
+        const yOffset = contentH + gap;
+        contentH = yOffset + lineH;
+        return { text, style: item.style, st, gap, yOffset };
+      });
+
+      const boxW = maxW + 2 * padX + accentW;
+      const boxH = contentH + 2 * padY;
+      const boxX = W - boxW - margin;
+      const boxY = H - boxH - margin;
+      infoBoxRect = { x: boxX, y: boxY, w: boxW, h: boxH };
+
+      ctx.fillStyle = "rgba(10, 10, 12, 0.62)";
+      drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 14 * s);
       ctx.fill();
 
-      ctx.fillStyle = "#F5F5F5";
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, boxX + padX, boxY + padY + idx * lineH);
+      ctx.save();
+      drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 14 * s);
+      ctx.clip();
+      ctx.fillStyle = "#E11D2E";
+      ctx.fillRect(boxX, boxY, accentW, boxH);
+      ctx.restore();
+
+      const textX = boxX + accentW + padX;
+      ctx.textBaseline = "top";
+
+      measured.forEach((m, idx) => {
+        const y = boxY + padY + m.yOffset;
+        if (m.st.divider && idx > 0) {
+          const divY = y - m.gap / 2;
+          ctx.fillStyle = "rgba(255, 255, 255, 0.20)";
+          ctx.fillRect(textX, divY - (1.5 * s) / 2, maxW, 1.5 * s);
+        }
+        ctx.font = `${m.st.weight} ${m.st.size}px Inter, sans-serif`;
+        ctx.fillStyle = m.st.color;
+        ctx.fillText(m.text, textX, y);
       });
     }
 
@@ -674,13 +798,19 @@
       ctx.textBaseline = "middle";
 
       const redPart = `${prefix}_`;
-      const whitePart = `${numStr}${descClean ? "_" + descClean : ""}`;
       const redW = ctx.measureText(redPart).width;
+      const maxLabelW = W - 2 * margin;
+      const maxWhiteW = Math.max(40 * s, maxLabelW - padX * 2 - redW);
+      const rawWhitePart = `${numStr}${descClean ? "_" + descClean : ""}`;
+      const whitePart = truncateToWidth(ctx, rawWhitePart, maxWhiteW);
       const whiteW = ctx.measureText(whitePart).width;
       const labelW = redW + whiteW + padX * 2;
       const labelH = labelFontSize + padY * 2;
       const labelX = margin;
-      const labelY = vh - labelH - margin;
+      let labelY = H - labelH - margin;
+      if (infoBoxRect && labelX + labelW > infoBoxRect.x - 16 * s) {
+        labelY = Math.max(margin, infoBoxRect.y - labelH - 16 * s);
+      }
 
       ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
       drawRoundedRect(ctx, labelX, labelY, labelW, labelH, 12 * s);
@@ -835,6 +965,18 @@
     window.addEventListener("pageshow", e => {
       if (e.persisted) startCamera();
     });
+
+    if (screen.orientation) {
+      screen.orientation.addEventListener("change", updateOrientBadge);
+    } else {
+      window.addEventListener("orientationchange", updateOrientBadge);
+    }
+
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      document.addEventListener("pointerup", enableMotion, { once: true });
+    } else {
+      enableMotion();
+    }
   }
 
   function registerSW() {
